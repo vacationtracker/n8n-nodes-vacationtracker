@@ -1,0 +1,124 @@
+{
+	"name": "Vacation Tracker: send approved leave to payroll",
+	"nodes": [
+		{
+			"parameters": {
+				"events": ["leave.approved", "leave.cancelled"]
+			},
+			"id": "6f1f6a43-3a0c-4b55-8a63-1d9f4c5e2a01",
+			"name": "Leave approved or cancelled",
+			"type": "n8n-nodes-vacationtracker.vacationTrackerTrigger",
+			"typeVersion": 1,
+			"position": [0, 0],
+			"webhookId": "8a3b6c1e-2f4d-4e5a-9b7c-0d1e2f3a4b5c"
+		},
+		{
+			"parameters": {
+				"resource": "user",
+				"operation": "get",
+				"userId": {
+					"__rl": true,
+					"mode": "id",
+					"value": "={{ $json.data.userId }}"
+				},
+				"options": {}
+			},
+			"id": "0b8f2d1c-6e4a-4c3b-9f7a-2e1d0c9b8a02",
+			"name": "Get employee",
+			"type": "n8n-nodes-vacationtracker.vacationTracker",
+			"typeVersion": 1,
+			"position": [220, 0]
+		},
+		{
+			"parameters": {
+				"assignments": {
+					"assignments": [
+						{
+							"id": "a1",
+							"name": "employeeId",
+							"value": "={{ $json.employeeId }}",
+							"type": "string"
+						},
+						{
+							"id": "a2",
+							"name": "email",
+							"value": "={{ $json.email }}",
+							"type": "string"
+						},
+						{
+							"id": "a3",
+							"name": "action",
+							"value": "={{ $('Leave approved or cancelled').item.json.type === 'leave.approved' ? 'add' : 'remove' }}",
+							"type": "string"
+						},
+						{
+							"id": "a4",
+							"name": "leaveId",
+							"value": "={{ $('Leave approved or cancelled').item.json.data.id }}",
+							"type": "string"
+						},
+						{
+							"id": "a5",
+							"name": "leaveTypeId",
+							"value": "={{ $('Leave approved or cancelled').item.json.data.leaveTypeId }}",
+							"type": "string"
+						},
+						{
+							"id": "a6",
+							"name": "startDate",
+							"value": "={{ $('Leave approved or cancelled').item.json.data.startDate }}",
+							"type": "string"
+						},
+						{
+							"id": "a7",
+							"name": "endDate",
+							"value": "={{ $('Leave approved or cancelled').item.json.data.endDate }}",
+							"type": "string"
+						},
+						{
+							"id": "a8",
+							"name": "workingDays",
+							"value": "={{ $('Leave approved or cancelled').item.json.data.durationWorkingDays }}",
+							"type": "number"
+						}
+					]
+				},
+				"options": {}
+			},
+			"id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e03",
+			"name": "Map to payroll fields",
+			"type": "n8n-nodes-base.set",
+			"typeVersion": 3.4,
+			"position": [440, 0]
+		},
+		{
+			"parameters": {
+				"method": "POST",
+				"url": "https://payroll.example.com/api/absences",
+				"sendBody": true,
+				"specifyBody": "json",
+				"jsonBody": "={{ JSON.stringify($json) }}",
+				"options": {}
+			},
+			"id": "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f04",
+			"name": "Send to payroll (replace with your payroll node)",
+			"type": "n8n-nodes-base.httpRequest",
+			"typeVersion": 4.2,
+			"position": [660, 0]
+		}
+	],
+	"connections": {
+		"Leave approved or cancelled": {
+			"main": [[{ "node": "Get employee", "type": "main", "index": 0 }]]
+		},
+		"Get employee": {
+			"main": [[{ "node": "Map to payroll fields", "type": "main", "index": 0 }]]
+		},
+		"Map to payroll fields": {
+			"main": [[{ "node": "Send to payroll (replace with your payroll node)", "type": "main", "index": 0 }]]
+		}
+	},
+	"settings": {
+		"executionOrder": "v1"
+	}
+}

@@ -3,8 +3,8 @@ import type { INodeProperties } from 'n8n-workflow';
 type TimeOffResource = 'leave' | 'toil';
 
 const labels: Record<TimeOffResource, { one: string; many: string; idHint: string }> = {
-	leave: { one: 'leave', many: 'leaves', idHint: 'leaveRequest-...' },
-	toil: { one: 'TOIL request', many: 'TOIL requests', idHint: 'toilRequest-...' },
+	leave: { one: 'leave', many: 'leaves', idHint: 'e.g. leaveRequest-cfe5d39b-f1f0-45aa-85cd-ce93e637a262' },
+	toil: { one: 'TOIL request', many: 'TOIL requests', idHint: 'e.g. toilRequest-bef6b4ec-a6cf-41f8-8911-530234f9e97d' },
 };
 
 const statusOptions = [
@@ -36,7 +36,7 @@ const timeFields = (): INodeProperties[] => [
 		name: 'startTime',
 		type: 'string',
 		default: '09:00',
-		placeholder: '09:00',
+		placeholder: 'e.g. 09:00',
 		description: "Start time in the user's time zone, in 24-hour HH:mm format",
 	},
 	{
@@ -44,7 +44,7 @@ const timeFields = (): INodeProperties[] => [
 		name: 'endTime',
 		type: 'string',
 		default: '13:00',
-		placeholder: '13:00',
+		placeholder: 'e.g. 13:00',
 		description:
 			"End time in the user's time zone, in 24-hour HH:mm format. Use 24:00 for the end of the day.",
 	},
@@ -63,19 +63,41 @@ export function timeOffDescription(resource: TimeOffResource): INodeProperties[]
 			noDataExpression: true,
 			displayOptions: { show: { resource: [resource] } },
 			options: [
-				{ name: 'Approve', value: 'approve', description: `Approve a ${one}`, action: `Approve a ${one}` },
-				{ name: 'Cancel', value: 'cancel', description: `Cancel a ${one}`, action: `Cancel a ${one}` },
-				{ name: 'Create', value: 'create', description: `Create a ${one}`, action: `Create a ${one}` },
-				{ name: 'Delete', value: 'delete', description: `Delete a ${one}`, action: `Delete a ${one}` },
-				{ name: 'Deny', value: 'deny', description: `Deny a ${one}`, action: `Deny a ${one}` },
-				{ name: 'Get', value: 'get', description: `Get a ${one}`, action: `Get a ${one}` },
+				{
+					name: 'Approve',
+					value: 'approve',
+					description: `Approve an open ${one}`,
+					action: `Approve ${one}`,
+				},
+				{
+					name: 'Cancel',
+					value: 'cancel',
+					description: `Cancel an open or approved ${one}`,
+					action: `Cancel ${one}`,
+				},
+				{
+					name: 'Create',
+					value: 'create',
+					description: `Create a new ${one}`,
+					action: `Create ${one}`,
+				},
+				{
+					name: 'Delete',
+					value: 'delete',
+					description: isLeave
+						? `Delete a ${one}`
+						: 'Delete an approved, denied, cancelled or expired TOIL request. Cancel open requests instead.',
+					action: `Delete ${one}`,
+				},
+				{ name: 'Deny', value: 'deny', description: `Deny an open ${one}`, action: `Deny ${one}` },
+				{ name: 'Get', value: 'get', description: `Retrieve a ${one}`, action: `Get ${one}` },
 				{
 					name: 'Get Many',
 					value: 'getAll',
-					description: `Get ${many} between two dates`,
+					description: `Retrieve a list of ${many} between two dates`,
 					action: `Get many ${many}`,
 				},
-				{ name: 'Update', value: 'update', description: `Update a ${one}`, action: `Update a ${one}` },
+				{ name: 'Update', value: 'update', description: `Update a ${one}`, action: `Update ${one}` },
 			],
 			default: 'getAll',
 		},
@@ -207,7 +229,7 @@ export function timeOffDescription(resource: TimeOffResource): INodeProperties[]
 					name: 'endTime',
 					type: 'string',
 					default: '',
-					placeholder: '13:00',
+					placeholder: 'e.g. 13:00',
 					description: 'Only for part-day requests. 24-hour HH:mm format, 24:00 for the end of the day.',
 				},
 				{
@@ -215,7 +237,8 @@ export function timeOffDescription(resource: TimeOffResource): INodeProperties[]
 					name: 'isFullDayLeave',
 					type: 'boolean',
 					default: true,
-					description: 'Whether it covers full days. When off, Start Time and End Time are required.',
+					description:
+						"Whether it covers full days. Setting 'Start Time' and 'End Time' turns it into a part-day request.",
 				},
 				{
 					displayName: 'Leave Type Name or ID',
@@ -244,8 +267,8 @@ export function timeOffDescription(resource: TimeOffResource): INodeProperties[]
 					name: 'startTime',
 					type: 'string',
 					default: '',
-					placeholder: '09:00',
-					description: 'Only for part-day requests. 24-hour HH:mm format.',
+					placeholder: 'e.g. 09:00',
+					description: "Only for part-day requests. 24-hour HH:mm format. Set it together with 'End Time'.",
 				},
 				...(isLeave
 					? ([
@@ -303,6 +326,15 @@ export function timeOffDescription(resource: TimeOffResource): INodeProperties[]
 		},
 	];
 
+	fields.push({
+		displayName: 'Simplify',
+		name: 'simplify',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to return a simplified version of the response instead of the raw data',
+		displayOptions: show(['get', 'getAll']),
+	});
+
 	if (isLeave) {
 		fields.push({
 			displayName: 'Options',
@@ -319,7 +351,7 @@ export function timeOffDescription(resource: TimeOffResource): INodeProperties[]
 					options: expandOptions,
 					default: [],
 					description:
-						'Related records to include in each leave. User and Approver require the users:read scope, Leave Type requires leave-types:read.',
+						"Related records to include in each leave. 'User' and 'Approver' need the users:read scope, 'Leave Type' needs leave-types:read. With 'Simplify' on, the user and leave type names are added.",
 				},
 			],
 		});

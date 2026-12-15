@@ -1,0 +1,99 @@
+{
+	"name": "Vacation Tracker: keep employment data in sync with your HRIS",
+	"nodes": [
+		{
+			"parameters": {
+				"httpMethod": "POST",
+				"path": "hris-employee-updated",
+				"options": {}
+			},
+			"id": "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a01",
+			"name": "HRIS employee updated (replace with your HRIS trigger)",
+			"type": "n8n-nodes-base.webhook",
+			"typeVersion": 2,
+			"position": [0, 0],
+			"webhookId": "9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+		},
+		{
+			"parameters": {
+				"resource": "user",
+				"operation": "getAll",
+				"returnAll": true,
+				"filters": {},
+				"options": {}
+			},
+			"id": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b02",
+			"name": "Get Vacation Tracker users",
+			"type": "n8n-nodes-vacationtracker.vacationTracker",
+			"typeVersion": 1,
+			"position": [220, 0],
+			"executeOnce": true
+		},
+		{
+			"parameters": {
+				"conditions": {
+					"options": {
+						"caseSensitive": false,
+						"leftValue": "",
+						"typeValidation": "loose"
+					},
+					"conditions": [
+						{
+							"id": "c1",
+							"leftValue": "={{ $json.email }}",
+							"rightValue": "={{ $('HRIS employee updated (replace with your HRIS trigger)').item.json.body.email }}",
+							"operator": {
+								"type": "string",
+								"operation": "equals"
+							}
+						}
+					],
+					"combinator": "and"
+				},
+				"options": {
+					"ignoreCase": true
+				}
+			},
+			"id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c03",
+			"name": "Match by email",
+			"type": "n8n-nodes-base.filter",
+			"typeVersion": 2.2,
+			"position": [440, 0]
+		},
+		{
+			"parameters": {
+				"resource": "user",
+				"operation": "update",
+				"userId": {
+					"__rl": true,
+					"mode": "id",
+					"value": "={{ $json.id }}"
+				},
+				"updateFields": {
+					"employeeId": "={{ $('HRIS employee updated (replace with your HRIS trigger)').item.json.body.employeeId }}",
+					"startDate": "={{ $('HRIS employee updated (replace with your HRIS trigger)').item.json.body.startDate }}"
+				},
+				"clearFields": []
+			},
+			"id": "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d04",
+			"name": "Update employment data",
+			"type": "n8n-nodes-vacationtracker.vacationTracker",
+			"typeVersion": 1,
+			"position": [660, 0]
+		}
+	],
+	"connections": {
+		"HRIS employee updated (replace with your HRIS trigger)": {
+			"main": [[{ "node": "Get Vacation Tracker users", "type": "main", "index": 0 }]]
+		},
+		"Get Vacation Tracker users": {
+			"main": [[{ "node": "Match by email", "type": "main", "index": 0 }]]
+		},
+		"Match by email": {
+			"main": [[{ "node": "Update employment data", "type": "main", "index": 0 }]]
+		}
+	},
+	"settings": {
+		"executionOrder": "v1"
+	}
+}

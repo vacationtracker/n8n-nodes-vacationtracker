@@ -48,8 +48,38 @@ async function send(this: VtContext, request: VtRequest): Promise<FullResponse> 
 		)) as FullResponse;
 		return response;
 	} catch (error) {
-		throw new NodeApiError(this.getNode(), error as JsonObject);
+		const envelope = findErrorEnvelope(error);
+		const nodeError = new NodeApiError(this.getNode(), error as JsonObject);
+		// n8n replaces 4xx messages with generic text; the API's own description is what tells users what to fix
+		if (envelope?.description) {
+			nodeError.message = envelope.description;
+			nodeError.description = [
+				envelope.resolution,
+				envelope.code && `Code: ${envelope.code}`,
+				envelope.requestId && `Request ID: ${envelope.requestId}`,
+			]
+				.filter(Boolean)
+				.join(' ');
+		}
+		throw nodeError;
 	}
+}
+
+interface ErrorEnvelope {
+	code?: string;
+	description?: string;
+	resolution?: string;
+	requestId?: string;
+}
+
+function findErrorEnvelope(error: unknown): ErrorEnvelope | undefined {
+	let current = error as { response?: { data?: unknown }; cause?: unknown } | undefined;
+	for (let depth = 0; current && depth < 4; depth++) {
+		const data = current.response?.data as { error?: ErrorEnvelope } | undefined;
+		if (data?.error?.description) return data.error;
+		current = current.cause as typeof current;
+	}
+	return undefined;
 }
 
 // Writes run asynchronously in Vacation Tracker. When the API's wait window runs out it answers 202
@@ -68,7 +98,7 @@ async function waitForOperation(this: VtContext, operationId: string): Promise<I
 			const error = (operation.error ?? {}) as IDataObject;
 			throw new NodeOperationError(
 				this.getNode(),
-				`Vacation Tracker could not complete the operation: ${(error.description as string) ?? 'unknown error'}`,
+				(error.description as string) ?? 'Vacation Tracker did not apply the change',
 				{ description: error.resolution as string | undefined },
 			);
 		}
@@ -117,13 +147,14 @@ export async function vtApiRequestList(
 	limit?: number,
 ): Promise<IDataObject[]> {
 	const results: IDataObject[] = [];
-	const qs: IDataObject = { ...(request.qs ?? {}) };
+	let nextToken: string | undefined;
 
 	do {
+		const qs: IDataObject = { ...(request.qs ?? {}), ...(nextToken ? { nextToken } : {}) };
 		const { body } = await send.call(this, { ...request, qs });
 		results.push(...((body?.data ?? []) as IDataObject[]));
-		qs.nextToken = body?.nextToken;
-	} while (qs.nextToken && (limit === undefined || results.length < limit));
+		nextToken = body?.nextToken as string | undefined;
+	} while (nextToken && (limit === undefined || results.length < limit));
 
 	return limit === undefined ? results : results.slice(0, limit);
 }

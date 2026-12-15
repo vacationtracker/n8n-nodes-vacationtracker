@@ -20,7 +20,7 @@ export const lookupDescription: INodeProperties[] = [
 				{
 					name: 'Get Many',
 					value: 'getAll',
-					description: `Get many ${many}`,
+					description: `Retrieve a list of ${many}`,
 					action: `Get many ${many}`,
 				},
 			],

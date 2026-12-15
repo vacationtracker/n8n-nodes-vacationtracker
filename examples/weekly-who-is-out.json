@@ -1,0 +1,84 @@
+{
+	"name": "Vacation Tracker: weekly who is out message",
+	"nodes": [
+		{
+			"parameters": {
+				"rule": {
+					"interval": [
+						{
+							"field": "weeks",
+							"triggerAtDay": [1],
+							"triggerAtHour": 8
+						}
+					]
+				}
+			},
+			"id": "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e01",
+			"name": "Every Monday at 08:00",
+			"type": "n8n-nodes-base.scheduleTrigger",
+			"typeVersion": 1.2,
+			"position": [0, 0]
+		},
+		{
+			"parameters": {
+				"resource": "leave",
+				"operation": "getAll",
+				"startDate": "={{ $now.startOf('week').toISODate() }}",
+				"endDate": "={{ $now.endOf('week').toISODate() }}",
+				"returnAll": true,
+				"filters": {},
+				"simplify": true,
+				"options": {
+					"expand": ["user", "leaveType"]
+				}
+			},
+			"id": "0d1e2f3a-4b5c-4d6e-9f7a-8b9c0d1e2f02",
+			"name": "Approved leaves this week",
+			"type": "n8n-nodes-vacationtracker.vacationTracker",
+			"typeVersion": 1,
+			"position": [220, 0],
+			"alwaysOutputData": true
+		},
+		{
+			"parameters": {
+				"jsCode": "const lines = $input.all().filter(({ json }) => json.id).map(({ json }) => {\n  const dates = json.startDate === json.endDate ? json.startDate : `${json.startDate} to ${json.endDate}`;\n  return `• ${json.userName}: ${json.leaveTypeName}, ${dates}`;\n});\n\nconst text = lines.length\n  ? `Out this week:\\n${lines.join('\\n')}`\n  : 'Nobody is out this week.';\n\nreturn [{ json: { text } }];"
+			},
+			"id": "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a03",
+			"name": "Build message",
+			"type": "n8n-nodes-base.code",
+			"typeVersion": 2,
+			"position": [440, 0]
+		},
+		{
+			"parameters": {
+				"select": "channel",
+				"channelId": {
+					"__rl": true,
+					"value": "#general",
+					"mode": "name"
+				},
+				"text": "={{ $json.text }}",
+				"otherOptions": {}
+			},
+			"id": "2f3a4b5c-6d7e-4f8a-9b0c-1d2e3f4a5b04",
+			"name": "Post to Slack (or Microsoft Teams)",
+			"type": "n8n-nodes-base.slack",
+			"typeVersion": 2.3,
+			"position": [660, 0]
+		}
+	],
+	"connections": {
+		"Every Monday at 08:00": {
+			"main": [[{ "node": "Approved leaves this week", "type": "main", "index": 0 }]]
+		},
+		"Approved leaves this week": {
+			"main": [[{ "node": "Build message", "type": "main", "index": 0 }]]
+		},
+		"Build message": {
+			"main": [[{ "node": "Post to Slack (or Microsoft Teams)", "type": "main", "index": 0 }]]
+		}
+	},
+	"settings": {
+		"executionOrder": "v1"
+	}
+}

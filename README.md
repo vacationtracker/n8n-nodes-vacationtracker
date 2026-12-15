@@ -67,6 +67,9 @@ Events can arrive more than once. Use the event `id` to skip duplicates.
 ## Usage notes
 
 - **Dates.** Date fields accept a date or an expression such as `{{ $now }}`. Only the date part is sent.
+- **Simplify.** Get and Get Many for leaves and TOIL return the main fields by default, plus the user and leave type names when you include them under **Include Related Data**. Turn off **Simplify** to get the full record.
+- **Users.** Pick a user from the list or enter their ID. Deleting a leave or TOIL request returns `{ "deleted": true }`.
+- **TOIL deletion.** Only approved, denied, cancelled or expired TOIL requests can be deleted. Cancel an open request instead.
 - **Part-day leave.** Turn off **Full Day** and set start and end times in 24-hour `HH:mm` format, in the user's time zone.
 - **Slow writes.** Vacation Tracker processes writes asynchronously. If a write takes longer than the API's wait window, the node waits for it to finish (up to about a minute) and returns the final record.
 - **Rate limits.** Each API key allows 10 requests per second (burst of 50) and 30,000 requests per month. Dropdowns in the node editor also use requests.
@@ -74,9 +77,11 @@ Events can arrive more than once. Use the event `id` to skip duplicates.
 
 ## Example workflows
 
-- Send approved leave to your payroll system: **Vacation Tracker Trigger** on `Leave Approved` → map fields → your payroll node.
-- Keep employment data in sync: an HRIS trigger → **Vacation Tracker** *User: Update* (start date, end date, employee ID).
-- Weekly "who is out" message: **Schedule Trigger** → **Vacation Tracker** *Leave: Get Many* for the next seven days → Slack or Microsoft Teams.
+Import these from the [`examples`](examples) folder (in n8n: **Workflows > Import from File**), then pick your credentials:
+
+- [`approved-leave-to-payroll.json`](examples/approved-leave-to-payroll.json): **Vacation Tracker Trigger** on `Leave Approved` and `Leave Cancelled` → look up the employee → map the fields → send them to your payroll system.
+- [`hris-employee-sync.json`](examples/hris-employee-sync.json): an HRIS webhook → find the Vacation Tracker user by email → update their employee ID and start date.
+- [`weekly-who-is-out.json`](examples/weekly-who-is-out.json): every Monday, list this week's approved leaves and post them to Slack.
 
 ## Resources
 

@@ -3,6 +3,7 @@ import type {
 	IExecuteFunctions,
 	ILoadOptionsFunctions,
 	INodeExecutionData,
+	INodeListSearchResult,
 	INodePropertyOptions,
 	INodeType,
 	INodeTypeDescription,
@@ -29,6 +30,31 @@ const lookupPaths: Record<string, string> = {
 
 function toDate(value: unknown): string {
 	return String(value).slice(0, 10);
+}
+
+const describeUser = (user: IDataObject) => `${user.name as string} (${user.email as string})`;
+
+const SIMPLIFIED_TIME_OFF_FIELDS = [
+	'id',
+	'status',
+	'userId',
+	'leaveTypeId',
+	'startDate',
+	'endDate',
+	'isFullDayLeave',
+	'durationWorkingDays',
+];
+
+function simplifyTimeOff(record: IDataObject): IDataObject {
+	const simplified: IDataObject = {};
+	for (const field of SIMPLIFIED_TIME_OFF_FIELDS) {
+		if (record[field] !== undefined) simplified[field] = record[field];
+	}
+	const user = record.user as IDataObject | undefined;
+	const leaveType = record.leaveType as IDataObject | undefined;
+	if (user?.name) simplified.userName = user.name;
+	if (leaveType?.name) simplified.leaveTypeName = leaveType.name;
+	return simplified;
 }
 
 function compact(fields: IDataObject): IDataObject {
@@ -111,11 +137,21 @@ export class VacationTracker implements INodeType {
 				return await loadNamedOptions(this, '/v2/locations');
 			},
 			async getUsers(this: ILoadOptionsFunctions) {
-				return await loadNamedOptions(
-					this,
-					'/v2/users',
-					(user) => `${user.name as string} (${user.email as string})`,
-				);
+				return await loadNamedOptions(this, '/v2/users', describeUser);
+			},
+		},
+		listSearch: {
+			async searchUsers(
+				this: ILoadOptionsFunctions,
+				filter?: string,
+			): Promise<INodeListSearchResult> {
+				const options = await loadNamedOptions(this, '/v2/users', describeUser);
+				const needle = filter?.trim().toLowerCase();
+				return {
+					results: needle
+						? options.filter((option) => option.name.toLowerCase().includes(needle))
+						: options,
+				};
 			},
 		},
 	};
@@ -222,17 +258,24 @@ async function executeTimeOff(
 			? ((this.getNodeParameter('options.expand', i, []) as string[]) ?? [])
 			: [];
 
+	const simplify = (records: IDataObject | IDataObject[]) => {
+		if (!(this.getNodeParameter('simplify', i, true) as boolean)) return records;
+		return Array.isArray(records) ? records.map(simplifyTimeOff) : simplifyTimeOff(records);
+	};
+
 	switch (operation) {
 		case 'get':
-			return await vtApiRequest.call(this, {
-				method: 'GET',
-				path: idPath(),
-				qs: compact({ expand: expand() }),
-			});
+			return simplify(
+				await vtApiRequest.call(this, {
+					method: 'GET',
+					path: idPath(),
+					qs: compact({ expand: expand() }),
+				}),
+			);
 
 		case 'getAll': {
 			const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
-			return await getMany.call(
+			const records = await getMany.call(
 				this,
 				{
 					method: 'GET',
@@ -246,6 +289,7 @@ async function executeTimeOff(
 				},
 				i,
 			);
+			return simplify(records);
 		}
 
 		case 'create': {
@@ -307,7 +351,8 @@ async function executeTimeOff(
 		}
 
 		case 'delete':
-			return await vtApiRequest.call(this, { method: 'DELETE', path: idPath() });
+			await vtApiRequest.call(this, { method: 'DELETE', path: idPath() });
+			return { deleted: true };
 
 		case 'approve':
 		case 'cancel':
@@ -337,7 +382,8 @@ async function executeUser(
 		);
 	}
 
-	const userPath = `/v2/users/${encodeURIComponent(this.getNodeParameter('userId', i) as string)}`;
+	const userId = this.getNodeParameter('userId', i, '', { extractValue: true }) as string;
+	const userPath = `/v2/users/${encodeURIComponent(userId)}`;
 
 	switch (operation) {
 		case 'get': {
