@@ -1,6 +1,6 @@
 {
     "name": "n8n-nodes-vacationtracker",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "description": "n8n nodes for Vacation Tracker: manage leaves, TOIL and users, and trigger workflows from Vacation Tracker webhooks",
     "license": "MIT",
     "homepage": "https://github.com/vacationtracker/n8n-nodes-vacationtracker#readme",
@@ -20,16 +20,16 @@
         "type": "git",
         "url": "https://github.com/vacationtracker/n8n-nodes-vacationtracker.git"
     },
-   "scripts": {
-		"build": "n8n-node build",
-		"build:watch": "tsc --watch",
-		"dev": "n8n-node dev",
-		"lint": "n8n-node lint",
-		"lint:fix": "n8n-node lint --fix",
-		"release": "n8n-node release",
-		"test": "node --test \"test/*.test.js\"",
-		"prepublishOnly": "n8n-node prerelease"
-	},
+    "scripts": {
+        "build": "n8n-node build",
+        "build:watch": "tsc --watch",
+        "dev": "n8n-node dev",
+        "lint": "n8n-node lint",
+        "lint:fix": "n8n-node lint --fix",
+        "release": "n8n-node release",
+        "test": "node --test \"test/*.test.js\"",
+        "prepublishOnly": "n8n-node prerelease"
+    },
     "files": [
         "dist"
     ],
