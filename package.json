@@ -1,6 +1,6 @@
 {
     "name": "n8n-nodes-vacationtracker",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "description": "n8n nodes for Vacation Tracker: manage leaves, TOIL and users, and trigger workflows from Vacation Tracker webhooks",
     "license": "MIT",
     "homepage": "https://github.com/vacationtracker/n8n-nodes-vacationtracker#readme",
